@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Kelola Usaha Fotokopi &amp; ATK</title>
+<meta name="claude:search" content="Aplikasi pencatatan untuk usaha fotokopi, ATK, dan voucher kuota. Isinya kasir harian, stok dan stok opname, dashboard omzet dan laba, serta saran strategi otomatis. Tampilan sederhana untuk HP, mirip aplikasi kasir (POS) kecil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f8;--cd:#fff;--tx:#1a1d23;--mu:#6b7280;--ac:#0f766e;--bd:#e3e6ea;--bad:#b91c1c;--ok:#15803d;--wr:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101418;--cd:#1a2026;--tx:#e8ebee;--mu:#9aa4ae;--ac:#2dd4bf;--bd:#2a323a;--bad:#f87171;--ok:#4ade80;--wr:#fbbf24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101418;--cd:#1a2026;--tx:#e8ebee;--mu:#9aa4ae;--ac:#2dd4bf;--bd:#2a323a;--bad:#f87171;--ok:#4ade80;--wr:#fbbf24;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px 12px 90px;max-width:760px;margin-inline:auto}
+h1{font-size:18px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 8px}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.k small{color:var(--mu);display:block;font-size:12px}.k b{font-size:17px}
+input,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 0 8px}
+label{font-size:12px;color:var(--mu)}
+button{font:inherit;border:0;border-radius:8px;padding:9px 12px;background:var(--ac);color:var(--bg);font-weight:600;cursor:pointer}
+button.g{background:transparent;color:var(--mu);padding:4px 8px;border:1px solid var(--bd)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.ch{display:flex;gap:6px;align-items:flex-end;height:120px}.bc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--mu)}
+.bc i{width:100%;background:var(--ac);border-radius:4px 4px 0 0;min-height:2px}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.wr{color:var(--wr)}
+ul{padding-left:18px;margin:6px 0}li{margin-bottom:6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:12px 4px;font-size:13px}nav button.on{color:var(--ac);border-top:2px solid var(--ac)}
+#t{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:13px;display:none;z-index:5}
+.pre{display:none;font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--bd);padding:8px;border-radius:8px;overflow-x:auto;white-space:pre;margin-top:10px}.sy{font-size:12px;color:var(--mu);margin:-6px 0 10px}.sy button{padding:3px 8px;font-size:12px}</style></head><body>
+<h1>📒 Kelola Usaha Fotokopi, ATK &amp; Kuota</h1>
+<div id="sy" class="sy"></div><div id="v"></div><div id="t"></div>
+<nav><button data-t="dash" onclick="go('dash')">Beranda</button><button data-t="kasir" onclick="go('kasir')">Kasir</button><button data-t="stok" onclick="go('stok')">Stok</button><button data-t="strat" onclick="go('strat')">Strategi</button></nav>
+<script>
+const $=s=>document.querySelector(s),K='usaha_fotokopi_v1';
+const rp=n=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+const td=()=>new Date().toLocaleDateString('sv-SE');
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('sv-SE')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+const e=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+let S,tab='dash',edit=null;
+function seed(){const I=(n,c,b,s,t,st,m)=>({id:uid(),n,c,b,s,t,st,m});
+return{target:300000,fixed:0,sales:[],opname:[],exp:[],chk:{},items:[
+I('Fotokopi A4','Jasa',80,300,0,0,0),I('Print hitam putih','Jasa',200,1000,0,0,0),I('Print warna','Jasa',800,2500,0,0,0),
+I('Scan dokumen','Jasa',100,2000,0,0,0),I('Jilid spiral','Jasa',2500,6000,0,0,0),I('Laminating','Jasa',2500,6000,0,0,0),
+I('Pulpen','ATK',1500,2500,1,24,10),I('Buku tulis','ATK',3500,5000,1,20,8),I('Map plastik','ATK',1000,2000,1,30,10),
+I('Voucher kuota 3GB','Kuota',14000,15500,1,10,3)]}}
+try{S=JSON.parse(localStorage.getItem(K))}catch(x){}
+if(!S)S=seed();
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}sync()}
+let DB=null,live=false,SH={},DEV='',busy=0,again=0,pend=0,dirty=0,got={},R={items:{},sales:{},exp:{},opname:{},meta:null};
+try{DEV=localStorage.getItem('dev_id')||'';if(!DEV){DEV=uid();localStorage.setItem('dev_id',DEV)}}catch(x){}
+DEV=DEV||uid();
+function setSt(h){const s=$('#sy');if(s)s.innerHTML=h}
+function flat(s){const m={};s.items.forEach(i=>m['items/'+i.id]=i);
+ const g=(k,a)=>a.forEach(x=>{const p=k+'/'+x.d+'_'+(x.dv||DEV);(m[p]=m[p]||{rows:[]}).rows.push(x)});
+ g('sales',s.sales);g('exp',s.exp);g('opname',s.opname);
+ m['meta/main']={target:s.target||0,fixed:s.fixed||0,shop:s.shop||'',cols:s.cols||32,chk:s.chk||{}};return m}
+async function sync(){if(!DB||!live)return;if(busy){again=1;return}busy=1;
+ do{again=0;const m=flat(S),n={};
+  try{for(const p in m){const j=JSON.stringify(m[p]);n[p]=j;if(SH[p]!==j)await DB.doc(p).set(m[p])}
+   for(const p in SH)if(!(p in m))await DB.doc(p).delete();
+   SH=n;setSt('☁️ Online · tersinkron')}
+  catch(x){setSt('⚠️ Gagal menyimpan online. Data tetap aman di perangkat ini.');break}}while(again);
+ busy=0;if(pend){pend=0;apply()}}
+function apply(){
+ const rows=k=>Object.keys(R[k]).sort().flatMap(id=>{const dv=id.split('_')[1];return(R[k][id].rows||[]).map(x=>({...x,dv}))}),m=R.meta||{};
+ S={target:m.target||0,fixed:m.fixed||0,shop:m.shop||'',cols:m.cols||32,chk:m.chk||{},
+  items:Object.values(R.items).sort((a,b)=>(a.c+a.n).localeCompare(b.c+b.n)),sales:rows('sales'),exp:rows('exp'),opname:rows('opname')};
+ try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}
+ SH={};const f=flat(S);for(const p in f)SH[p]=JSON.stringify(f[p]);
+ const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))dirty=1;else render()}
+function upl(){live=true;SH={};setSt('⏳ Mengunggah data ke online…');sync()}
+document.addEventListener('focusout',()=>{if(dirty){dirty=0;setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))dirty=1;else render()},250)}});
+(async()=>{let c=null;
+ try{if(window.claude)c=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(x){}
+ if(!c)return setSt('💾 Mode lokal: data hanya ada di perangkat ini');
+ DB=c;setSt('⏳ Menyambung ke database online…');
+ const er=()=>setSt('⚠️ Database online tidak terjangkau. Memakai data lokal.');
+ const chk=(k,s)=>{if(s.metadata&&s.metadata.fromCache)return;got[k]=1;if(Object.keys(got).length<5)return;
+  if(!live&&!Object.keys(R.items).length&&!R.meta){setSt('☁️ Database online masih kosong. <button onclick="upl()">Unggah data perangkat ini</button>');return}
+  live=true;if(busy){pend=1;return}apply();setSt('☁️ Online · tersinkron')};
+ ['items','sales','exp','opname'].forEach(k=>DB.collection(k).onSnapshot(s=>{R[k]={};s.docs.forEach(d=>R[k][d.id]=d.data());chk(k,s)},er));
+ DB.doc('meta/main').onSnapshot(s=>{R.meta=s.exists?s.data():null;chk('meta',s)},er);
+ setTimeout(()=>{if(Object.keys(got).length<5)setSt('⚠️ Database online lambat. Memakai data lokal sementara.')},10000)})();
+function msg(m){const t=$('#t');t.textContent=m;t.style.display='block';clearTimeout(msg.h);msg.h=setTimeout(()=>t.style.display='none',2500)}
+function stats(a,b){const r=S.sales.filter(x=>x.d>=a&&x.d<=b);return{r,o:sum(r,x=>x.q*x.p),l:sum(r,x=>x.q*(x.p-x.c))}}
+function go(t){tab=t;render()}
+function render(){$('#v').innerHTML=({dash:vDash,kasir:vKasir,stok:vStok,strat:vStrat})[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab))}
+
+function vDash(){
+ const t=stats(td(),td()),b=sum(S.exp.filter(x=>x.d===td()),x=>x.v),net=t.l-b,pct=S.target?Math.min(100,t.o/S.target*100):0;
+ const days=[];for(let i=6;i>=0;i--){const d=ago(i);days.push([d,stats(d,d).o])}
+ const mx=Math.max(1,...days.map(x=>x[1]));
+ const by={};stats(ago(6),td()).r.forEach(x=>by[x.n]=(by[x.n]||0)+x.q*(x.p-x.c));
+ const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const low=S.items.filter(i=>i.t&&i.st<=i.m);
+ return `<div class="c"><div class="g2">
+ <div class=k><small>Omzet hari ini</small><b>${rp(t.o)}</b></div><div class=k><small>Laba kotor</small><b>${rp(t.l)}</b></div>
+ <div class=k><small>Biaya hari ini</small><b>${rp(b)}</b></div><div class=k><small>Laba bersih</small><b class="${net<0?'bad':'ok'}">${rp(net)}</b></div></div></div>
+ <div class="c"><h2>Target omzet harian: ${Math.round(pct)}%</h2><div class=bar><i style="width:${pct}%"></i></div>
+ <label>Ubah target (Rp)</label><input type=number value="${S.target}" onchange="S.target=+this.value||0;save();render()"></div>
+ <div class="c"><h2>Omzet 7 hari terakhir</h2><div class=ch>${days.map(([d,o])=>`<div class=bc><b>${o?Math.round(o/1000)+'k':''}</b><i style="height:${o/mx*80}%"></i>${d.slice(8)}</div>`).join('')}</div></div>
+ <div class="c"><h2>Produk penyumbang laba (7 hari)</h2>${top.length?'<ul>'+top.map(([n,v])=>`<li>${e(n)}: ${rp(v)}</li>`).join('')+'</ul>':'<small>Belum ada penjualan. Mulai catat di tab Kasir.</small>'}</div>
+ <div class="c"><h2>⚠️ Perlu restock</h2>${low.length?'<ul>'+low.map(i=>`<li>${e(i.n)}: sisa <b class=bad>${i.st}</b> (batas ${i.m})</li>`).join('')+'</ul>':'<small>Semua stok aman.</small>'}</div>`}
+
+function vKasir(){
+ const f=S.items[0],rows=S.sales.filter(x=>x.d===td()).reverse().map(x=>`<tr><td><input type=checkbox class=pk value="${x.id}" style="width:auto;margin:0"></td><td>${e(x.n)}</td><td>${x.q}</td><td>${rp(x.q*x.p)}</td><td><button class=g onclick="delSale('${x.id}')">✕</button></td></tr>`).join('');
+ const ex=S.exp.filter(x=>x.d===td()).map(x=>`<li>${e(x.n)}: ${rp(x.v)} <button class=g onclick="delExp('${x.id}')">✕</button></li>`).join('');
+ return `<div class="c"><h2>Catat penjualan</h2><label>Barang / jasa</label>
+ <select id=si onchange="$('#sp').value=S.items.find(i=>i.id==this.value).s">${S.items.map(i=>`<option value="${i.id}">${e(i.n)}${i.t?' (stok '+i.st+')':''}</option>`).join('')}</select>
+ <div class=g2><div><label>Jumlah</label><input id=sq type=number value=1 min=1></div><div><label>Harga satuan</label><input id=sp type=number value="${f?f.s:0}"></div></div>
+ <button onclick="addSale()">Catat</button></div>
+ <div class="c"><h2>Penjualan hari ini</h2><div class=tw><table><tr><th>Cetak</th><th>Item</th><th>Qty</th><th>Total</th><th></th></tr>${rows||'<tr><td colspan=5>Belum ada.</td></tr>'}</table></div><br><button onclick="doPrint(sel(),'STRUK')">🖨️ Cetak terpilih</button> <button class=g onclick="doPrint(S.sales.filter(x=>x.d===td()),'REKAP')">Rekap hari ini</button></div>
+ <div class="c"><h2>🖨️ Printer Bluetooth</h2><small>${PR.dev&&PR.ch?'Terhubung: '+e(PR.dev.name||'printer'):'Belum terhubung'}</small>
+ <label>Nama toko di struk</label><input value="${e(S.shop||'')}" placeholder="Nama toko" onchange="S.shop=this.value;save()">
+ <label>Lebar kertas</label><select onchange="S.cols=+this.value;save()"><option value=32 ${(S.cols||32)==32?'selected':''}>58 mm</option><option value=48 ${S.cols==48?'selected':''}>80 mm</option></select>
+ <button onclick="btConnect()">Hubungkan printer</button> <button class=g onclick="pv()">Pratinjau struk</button><pre id=pre class=pre></pre><div id=rb style="margin-top:8px"></div>
+ <small>Centang item di tabel penjualan, lalu tekan Cetak terpilih. Jika Bluetooth diblokir, jangan hubungkan printer: tekan Cetak terpilih saja, lalu pakai tombol RawBT yang muncul.</small></div>
+ <div class="c"><h2>Biaya hari ini (listrik, toner, kertas, dll.)</h2><ul>${ex}</ul>
+ <div class=g2><input id=en placeholder="Nama biaya"><input id=ev type=number placeholder="Nominal"></div><button onclick="addExp()">Simpan biaya</button></div>`}
+function addSale(){const it=S.items.find(i=>i.id==$('#si').value);if(!it)return;const q=+$('#sq').value,p=+$('#sp').value;
+ if(!(q>0))return msg('Jumlah harus lebih dari 0');if(it.t&&it.st<q)return msg('Stok '+it.n+' tidak cukup (sisa '+it.st+')');
+ if(it.t)it.st-=q;S.sales.push({id:uid(),d:td(),i:it.id,n:it.n,q,p,c:it.b});save();go('kasir');msg('Tercatat: '+it.n+' x'+q)}
+function delSale(id){const x=S.sales.find(s=>s.id==id),it=x&&S.items.find(i=>i.id==x.i);if(it&&it.t)it.st+=x.q;S.sales=S.sales.filter(s=>s.id!=id);save();go('kasir')}
+function addExp(){const n=$('#en').value.trim(),v=+$('#ev').value;if(!n||!(v>0))return msg('Isi nama dan nominal');S.exp.push({id:uid(),d:td(),n,v});save();go('kasir')}
+function delExp(id){S.exp=S.exp.filter(x=>x.id!=id);save();go('kasir')}
+
+function vStok(){
+ const it=edit?S.items.find(i=>i.id==edit):null,tr=S.items.filter(i=>i.t),v=it||{n:'',c:'ATK',b:'',s:'',t:1,st:0,m:0};
+ const nilai=sum(tr,i=>i.st*i.b);
+ const rows=S.items.map(i=>{const mg=i.s?(i.s-i.b)/i.s*100:0;return `<tr><td>${e(i.n)}</td><td>${i.t?`<span class="${i.st<=i.m?'bad':''}">${i.st}</span>`:'-'}</td><td>${rp(i.b)}</td><td>${rp(i.s)}</td><td class="${mg<15?'wr':'ok'}">${Math.round(mg)}%</td><td><button class=g onclick="edit='${i.id}';render()">Ubah</button> <button class=g onclick="delItem('${i.id}')">✕</button></td></tr>`}).join('');
+ const log=S.opname.slice(-8).reverse().map(o=>`<tr><td>${o.d}</td><td>${e(o.n)}</td><td>${o.sys}→${o.phy}</td><td class="${o.diff<0?'bad':'ok'}">${o.diff>0?'+':''}${o.diff}</td><td>${rp(o.val)}</td></tr>`).join('');
+ return `<div class="c"><h2>Daftar barang &amp; jasa</h2><small>Nilai stok (modal): <b>${rp(nilai)}</b></small><div class=tw><table><tr><th>Nama</th><th>Stok</th><th>Modal</th><th>Jual</th><th>Margin</th><th></th></tr>${rows}</table></div></div>
+ <div class="c"><h2>${it?'Ubah':'Tambah'} barang / jasa</h2><label>Nama</label><input id=fn value="${e(v.n)}"><label>Kategori (Jasa/ATK/Kuota/lainnya)</label><input id=fc value="${e(v.c)}">
+ <div class=g2><div><label>Harga modal</label><input id=fb type=number value="${v.b}"></div><div><label>Harga jual</label><input id=fs type=number value="${v.s}"></div>
+ <div><label>Stok sekarang</label><input id=fst type=number value="${v.st}"></div><div><label>Batas minimum stok</label><input id=fm type=number value="${v.m}"></div></div>
+ <label><input id=ft type=checkbox ${v.t?'checked':''} style="width:auto"> Hitung stok (hilangkan centang untuk jasa)</label><br><br>
+ <button onclick="saveItem()">Simpan</button> ${it?'<button class=g onclick="edit=null;render()">Batal</button>':''}</div>
+ <div class="c"><h2>Restock (beli barang)</h2><select id=rs>${tr.map(i=>`<option value="${i.id}">${e(i.n)} (stok ${i.st})</option>`).join('')}</select>
+ <div class=g2><input id=rq type=number placeholder="Jumlah masuk"><input id=rb type=number placeholder="Harga beli satuan"></div><button onclick="restock()">Tambah stok</button><br><small>Harga modal dihitung rata-rata tertimbang.</small></div>
+ <div class="c"><h2>Stok opname</h2><small>Hitung fisik barang di rak, isi angkanya, lalu simpan. Kosongkan jika tidak dihitung. Lakukan seminggu sekali.</small>
+ <div class=tw><table>${tr.map(i=>`<tr><td>${e(i.n)}</td><td>Sistem: ${i.st}</td><td><input id="o_${i.id}" type=number placeholder="Fisik" style="margin:0;width:90px"></td></tr>`).join('')}</table></div><br><button onclick="opname()">Simpan opname</button>
+ ${log?`<h2 style="margin-top:12px">Riwayat selisih</h2><div class=tw><table><tr><th>Tgl</th><th>Barang</th><th>Sistem→Fisik</th><th>Selisih</th><th>Nilai</th></tr>${log}</table></div>`:''}</div>`}
+function saveItem(){const n=$('#fn').value.trim();if(!n)return msg('Nama wajib diisi');
+ const o={n,c:$('#fc').value.trim()||'Lain',b:+$('#fb').value||0,s:+$('#fs').value||0,t:$('#ft').checked?1:0,st:+$('#fst').value||0,m:+$('#fm').value||0};
+ if(edit)Object.assign(S.items.find(i=>i.id==edit),o);else S.items.push({id:uid(),...o});edit=null;save();render();msg('Tersimpan')}
+function delItem(id){S.items=S.items.filter(i=>i.id!=id);save();render()}
+function restock(){const it=S.items.find(i=>i.id==$('#rs').value),q=+$('#rq').value,nb=+$('#rb').value;if(!it||!(q>0))return msg('Isi jumlah masuk');
+ if(nb>0)it.b=Math.round((it.st*it.b+q*nb)/(it.st+q));it.st+=q;save();render();msg('Stok '+it.n+' bertambah')}
+function opname(){let n=0;S.items.filter(i=>i.t).forEach(i=>{const x=$('#o_'+i.id).value;if(x==='')return;const p=+x,d=p-i.st;
+ if(d!==0)S.opname.push({d:td(),i:i.id,n:i.n,sys:i.st,phy:p,diff:d,val:d*i.b});i.st=p;n++});save();render();msg(n+' barang diopname')}
+
+function vStrat(){
+ const m=stats(ago(29),td()).r,q={};m.forEach(x=>q[x.i]=(q[x.i]||0)+x.q);
+ const mg=i=>i.s?(i.s-i.b)/i.s*100:0,L=[];
+ const hi=[...S.items].sort((a,b)=>mg(b)-mg(a)).slice(0,3);
+ L.push(`<b>Dorong jual:</b> ${hi.map(i=>e(i.n)+' ('+Math.round(mg(i))+'%)').join(', ')}. Tawarkan ke setiap pelanggan, misalnya paket print + jilid.`);
+ S.items.filter(i=>mg(i)<15&&q[i.id]>=5).forEach(i=>L.push(`<span class=wr><b>${e(i.n)}</b> laris tetapi margin hanya ${Math.round(mg(i))}%.</span> Jadikan penarik pelanggan, jangan menimbun stok, atau coba naikkan Rp500 sampai Rp1.000.`));
+ const dead=S.items.filter(i=>i.t&&i.st>0&&!q[i.id]);
+ if(dead.length)L.push(`<span class=bad><b>Modal mengendap</b></span> (tidak laku 30 hari): ${dead.map(i=>e(i.n)).join(', ')} senilai ${rp(sum(dead,i=>i.st*i.b))}. Obral atau bundling, jangan restock dulu.`);
+ const loss=sum(S.opname.filter(o=>o.diff<0),o=>o.val);
+ if(loss<0)L.push(`<span class=bad>Barang hilang/selisih total ${rp(-loss)}.</span> Periksa catatan penjualan yang terlewat dan pisahkan barang pribadi.`);
+ const avg=stats(ago(6),td()).l/7,be=S.fixed/26;
+ L.push(S.fixed?`Titik impas: butuh laba kotor <b>${rp(be)}</b>/hari. Rata-rata 7 hari terakhir ${rp(avg)}. ${avg>=be?'<span class=ok>Sudah di atas impas.</span>':'<span class=bad>Masih di bawah impas.</span>'}`:'Isi biaya tetap bulanan di bawah untuk melihat titik impas harian.');
+ const C=['Cek kas awal & kertas/toner','Catat SEMUA transaksi saat terjadi','Catat biaya hari ini','Cek barang menipis, siapkan daftar belanja','Cocokkan kas: kas awal + omzet tunai - biaya','Hitung fisik 3 barang acak','Posting 1 status WhatsApp (promo/harga)'],ck=S.chk[td()]||[];
+ return `<div class="c"><h2>Analisis otomatis dari datamu</h2><ul>${L.map(x=>'<li>'+x+'</li>').join('')}</ul>
+ <label>Biaya tetap per bulan (sewa, listrik, internet, dll.)</label><input type=number value="${S.fixed}" onchange="S.fixed=+this.value||0;save();render()"></div>
+ <div class="c"><h2>Rutinitas harian</h2>${C.map((c,i)=>`<label style="display:block;color:var(--tx);font-size:14px;margin-bottom:6px"><input type=checkbox style="width:auto" ${ck.includes(i)?'checked':''} onchange="tg(${i},this.checked)"> ${c}</label>`).join('')}</div>
+ <div class="c"><h2>Strategi tumbuh dengan modal terbatas</h2><ul>
+ <li><b>Fokus ke jasa:</b> fotokopi, print, scan, jilid, laminating marginnya biasanya 60% ke atas dan modalnya kecil. ATK dan kuota hanya pelengkap pelanggan.</li>
+ <li><b>Bundling:</b> paket tugas (print + jilid), paket berkas (fotokopi + map + pulpen), diskon untuk jumlah banyak. Ini menaikkan nilai tiap transaksi.</li>
+ <li><b>Layanan tambahan modal kecil:</b> ketik/edit CV dan tugas, cetak foto, pembayaran tagihan (PPOB) lewat agen resmi dengan biaya admin.</li>
+ <li><b>Stok sedikit tetapi sering:</b> beli barang yang terbukti laku, dalam jumlah kecil. Siapkan stok lebih banyak menjelang tahun ajaran baru dan masa ujian.</li>
+ <li><b>Voucher kuota:</b> margin tipis, jadi perannya mengundang pelanggan rutin. Jangan menimbun, dan tawarkan jasa lain saat mereka datang.</li>
+ <li><b>Pemasaran gratis:</b> daftarkan lokasi di Google Maps, pakai WhatsApp Business (katalog + status), jalin kerja sama dengan sekolah, kampus, kantor desa, dan komunitas sekitar.</li>
+ <li><b>Pelanggan tetap:</b> kartu stempel (misalnya gratis 10 lembar setelah 10 kunjungan) dan layanan antar-jemput berkas untuk langganan.</li>
+ <li><b>Disiplin uang:</b> pisahkan uang usaha dan pribadi, beri diri sendiri gaji tetap, sisihkan 10% laba untuk modal ekspansi (mesin atau stok baru).</li></ul></div>`}
+function tg(i,on){const a=S.chk[td()]||(S.chk[td()]=[]);const k=a.indexOf(i);if(on&&k<0)a.push(i);if(!on&&k>=0)a.splice(k,1);save()}
+const PR={dev:null,ch:null},BTS=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ae30-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb'];
+async function findCh(d){const g=d.gatt.connected?d.gatt:await d.gatt.connect();for(const u of BTS){try{const cs=await(await g.getPrimaryService(u)).getCharacteristics();const c=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);if(c)return c}catch(x){}}return null}
+async function btConnect(){
+ if(!navigator.bluetooth)return msg('Browser ini tidak mendukung Bluetooth. Pakai Chrome di Android.');
+ try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BTS});const c=await findCh(d);if(!c)throw new Error('nowrite');
+  PR.dev=d;PR.ch=c;d.addEventListener('gattserverdisconnected',()=>{PR.ch=null});render();msg('Terhubung ke '+(d.name||'printer'))}
+ catch(x){msg(x&&x.name==='NotFoundError'?'Pemilihan dibatalkan':x&&x.name==='SecurityError'?'Bluetooth diblokir di halaman ini. Pakai cara RawBT: tekan Cetak terpilih tanpa menghubungkan printer.':'Gagal terhubung. Printer harus bertipe BLE.')}}
+function struk(rows,title){const W=S.cols||32,ln='-'.repeat(W),f=n=>Math.round(n).toLocaleString('id-ID'),
+ pad=(l,r)=>{l=String(l);r=String(r);return W-l.length-r.length>0?l+' '.repeat(W-l.length-r.length)+r:l.slice(0,W-r.length-1)+' '+r},
+ ct=s=>' '.repeat(Math.max(0,Math.floor((W-s.length)/2)))+s;
+ const o=[ct(S.shop||'TOKO SAYA'),ct(title+' '+td()),ln];let t=0;
+ rows.forEach(x=>{o.push(x.n.slice(0,W));o.push(pad(x.q+' x '+f(x.p),f(x.q*x.p)));t+=x.q*x.p});
+ o.push(ln,pad('TOTAL','Rp'+f(t)),ln,ct('Terima kasih'));return o.join('\n')}
+function sel(){const ids=[...document.querySelectorAll('.pk:checked')].map(c=>c.value);return S.sales.filter(s=>ids.includes(s.id))}
+function pv(){let r=sel();if(!r.length)r=S.sales.filter(x=>x.d===td()).slice(-1);if(!r.length)return msg('Belum ada penjualan');const p=$('#pre');p.textContent=struk(r,'STRUK');p.style.display='block'}
+function rb(txt){window.RBTXT=txt;const b=btoa('\x1b@'+txt.replace(/[^\x0a\x20-\x7e]/g,'?')+'\n\n\n\n'),u='intent:base64,'+b+'#Intent;scheme=RawBT;package=ru.a402d.RawBTprinter;end;';
+ $('#rb').innerHTML='<a href="'+u+'" target="_blank" rel="noopener" style="display:inline-block;background:var(--ac);color:var(--bg);padding:10px 14px;border-radius:8px;font-weight:600;text-decoration:none">Buka RawBT &amp; cetak</a> <button class=g onclick="cp()">Salin teks</button><br><small>Perlu aplikasi RawBT (Play Store). Pasangkan printer di pengaturan Bluetooth HP, lalu pilih printernya di RawBT.</small>';msg('Tekan tombol Buka RawBT')}
+function cp(){try{navigator.clipboard.writeText(window.RBTXT).then(()=>msg('Teks struk disalin'),()=>msg('Gagal menyalin'))}catch(x){msg('Gagal menyalin')}}
+async function doPrint(rows,title){
+ if(!rows.length)return msg('Centang dulu item yang mau dicetak');
+ const txt=struk(rows,title),p=$('#pre');if(p){p.textContent=txt;p.style.display='block'}
+ if(!PR.dev)return rb(txt);
+ try{if(!PR.ch||!PR.dev.gatt.connected)PR.ch=await findCh(PR.dev);if(!PR.ch)throw new Error('x');
+  const b=new TextEncoder().encode('\x1b@'+txt.replace(/[^\x0a\x20-\x7e]/g,'?')+'\n\n\n\n'),ch=PR.ch;
+  for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);await(ch.properties.write?ch.writeValue(c):ch.writeValueWithoutResponse(c));await new Promise(r=>setTimeout(r,25))}
+  msg('Struk dikirim ke printer')}catch(x){msg('Gagal mencetak. Coba hubungkan ulang printer.')}}
+render();
+</script></body></html>
