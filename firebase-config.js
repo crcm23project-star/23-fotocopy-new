@@ -1,10 +1,8 @@
-// Isi dengan konfigurasi dari Firebase Console (Project settings > Your apps > Web app).
-// Nilai ini memang publik; keamanan data diatur oleh Rules Firestore + login, bukan oleh kerahasiaan kunci ini.
-window.FIREBASE_CONFIG = {
-  apiKey: "ISI_API_KEY",
-  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
-  projectId: "ISI_PROJECT_ID",
-  storageBucket: "ISI_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "ISI_SENDER_ID",
-  appId: "ISI_APP_ID"
+const firebaseConfig = {
+  apiKey: "AIzaSyC9WOdyNtfIZmQZ7Hyoyqj23vB3JtQhhBU",
+  authDomain: "fotocopy-new23.firebaseapp.com",
+  projectId: "fotocopy-new23",
+  storageBucket: "fotocopy-new23.firebasestorage.app",
+  messagingSenderId: "979125464598",
+  appId: "1:979125464598:web:50c44bf96def81e358cf37"
 };
