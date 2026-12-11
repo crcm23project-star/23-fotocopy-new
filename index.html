@@ -2,6 +2,14 @@
 <html lang="id"><head><meta charset="utf-8"><title>Kelola Usaha Fotokopi &amp; ATK</title>
 <meta name="claude:search" content="Aplikasi pencatatan untuk usaha fotokopi, ATK, dan voucher kuota. Isinya kasir harian, stok dan stok opname, dashboard omzet dan laba, serta saran strategi otomatis. Tampilan sederhana untuk HP, mirip aplikasi kasir (POS) kecil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Aplikasi kasir, stok, dan laporan untuk usaha fotokopi, ATK, dan voucher kuota.">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kelola Usaha">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f4f6f8;--cd:#fff;--tx:#1a1d23;--mu:#6b7280;--ac:#0f766e;--bd:#e3e6ea;--bad:#b91c1c;--ok:#15803d;--wr:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101418;--cd:#1a2026;--tx:#e8ebee;--mu:#9aa4ae;--ac:#2dd4bf;--bd:#2a323a;--bad:#f87171;--ok:#4ade80;--wr:#fbbf24;color-scheme:dark}}
@@ -27,8 +35,12 @@ nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:12px 4
 #t{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:13px;display:none;z-index:5}
 .pre{display:none;font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--bd);padding:8px;border-radius:8px;overflow-x:auto;white-space:pre;margin-top:10px}.sy{font-size:12px;color:var(--mu);margin:-6px 0 10px}.sy button{padding:3px 8px;font-size:12px}</style></head><body>
 <h1>📒 Kelola Usaha Fotokopi, ATK &amp; Kuota</h1>
-<div id="sy" class="sy"></div><div id="v"></div><div id="t"></div>
+<div id="sy" class="sy"></div><div id="ac" class="sy"></div><div id="lg"></div><div id="v"></div><div id="t"></div>
 <nav><button data-t="dash" onclick="go('dash')">Beranda</button><button data-t="kasir" onclick="go('kasir')">Kasir</button><button data-t="stok" onclick="go('stok')">Stok</button><button data-t="strat" onclick="go('strat')">Strategi</button></nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 const $=s=>document.querySelector(s),K='usaha_fotokopi_v1';
 const rp=n=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
@@ -71,17 +83,32 @@ function apply(){
  const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))dirty=1;else render()}
 function upl(){live=true;SH={};setSt('⏳ Mengunggah data ke online…');sync()}
 document.addEventListener('focusout',()=>{if(dirty){dirty=0;setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))dirty=1;else render()},250)}});
-(async()=>{let c=null;
- try{if(window.claude)c=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(x){}
- if(!c)return setSt('💾 Mode lokal: data hanya ada di perangkat ini');
- DB=c;setSt('⏳ Menyambung ke database online…');
- const er=()=>setSt('⚠️ Database online tidak terjangkau. Memakai data lokal.');
- const chk=(k,s)=>{if(s.metadata&&s.metadata.fromCache)return;got[k]=1;if(Object.keys(got).length<5)return;
+let AU=null;
+function fbErr(x){return x&&x.code==='permission-denied'?'⚠️ Akses database ditolak. Periksa Rules Firestore (lihat PANDUAN-FIREBASE.md).':'⚠️ Database online tidak terjangkau. Memakai data lokal.'}
+function authMsg(x){const c=(x&&x.code)||'';return({'auth/invalid-email':'Format email salah','auth/invalid-credential':'Email atau password salah','auth/wrong-password':'Email atau password salah','auth/user-not-found':'Email atau password salah','auth/email-already-in-use':'Email sudah terdaftar, silakan tekan Masuk','auth/weak-password':'Password minimal 6 karakter','auth/network-request-failed':'Tidak ada koneksi internet','auth/too-many-requests':'Terlalu banyak percobaan, coba lagi nanti','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase'})[c]||'Gagal: '+(c||'tidak diketahui')}
+function showLogin(){$('#ac').innerHTML='';$('#lg').innerHTML='<div class="c"><h2>🔐 Masuk agar data sinkron antar perangkat</h2><small>Pakai akun yang sama di semua HP/komputer. Jika database online sudah berisi data, data di perangkat ini akan diganti dengan data online. Jika masih kosong, kamu bisa mengunggah data perangkat ini. Unduh backup dulu bila ragu.</small><br><br><label>Email</label><input id=lgE type=email autocomplete=email><label>Password</label><input id=lgP type=password autocomplete=current-password><button onclick="doAuth(0)">Masuk</button> <button class=g onclick="doAuth(1)">Daftar akun baru</button><div id=lgM class=bad style="font-size:13px;margin-top:8px"></div></div>';setSt('💾 Mode lokal: belum masuk, data hanya ada di perangkat ini')}
+function hideLogin(){$('#lg').innerHTML=''}
+async function doAuth(n){const em=$('#lgE').value.trim(),pw=$('#lgP').value,m=$('#lgM');if(!em||!pw){m.textContent='Isi email dan password';return}m.textContent='⏳ Memproses…';
+ try{n?await AU.createUserWithEmailAndPassword(em,pw):await AU.signInWithEmailAndPassword(em,pw)}catch(x){m.textContent=authMsg(x)}}
+function logout(){AU.signOut().then(()=>location.reload())}
+function startSync(u,fs){
+ DB={doc:p=>fs.doc('users/'+u.uid+'/'+p),collection:k=>fs.collection('users/'+u.uid+'/'+k)};
+ $('#ac').innerHTML='👤 '+e(u.email)+' <button class=g onclick="logout()">Keluar</button>';
+ got={};live=false;R={items:{},sales:{},exp:{},opname:{},meta:null};
+ setSt('⏳ Menyambung ke database online…');
+ const er=x=>setSt(fbErr(x));
+ const chk=(k,sn)=>{if(sn.metadata&&sn.metadata.fromCache)return;got[k]=1;if(Object.keys(got).length<5)return;
   if(!live&&!Object.keys(R.items).length&&!R.meta){setSt('☁️ Database online masih kosong. <button onclick="upl()">Unggah data perangkat ini</button>');return}
   live=true;if(busy){pend=1;return}apply();setSt('☁️ Online · tersinkron')};
- ['items','sales','exp','opname'].forEach(k=>DB.collection(k).onSnapshot(s=>{R[k]={};s.docs.forEach(d=>R[k][d.id]=d.data());chk(k,s)},er));
- DB.doc('meta/main').onSnapshot(s=>{R.meta=s.exists?s.data():null;chk('meta',s)},er);
- setTimeout(()=>{if(Object.keys(got).length<5)setSt('⚠️ Database online lambat. Memakai data lokal sementara.')},10000)})();
+ ['items','sales','exp','opname'].forEach(k=>DB.collection(k).onSnapshot(sn=>{R[k]={};sn.docs.forEach(d=>R[k][d.id]=d.data());chk(k,sn)},er));
+ DB.doc('meta/main').onSnapshot(sn=>{R.meta=sn.exists?sn.data():null;chk('meta',sn)},er);
+ setTimeout(()=>{if(Object.keys(got).length<5&&!live)setSt('⚠️ Database online lambat. Memakai data lokal sementara.')},10000)}
+(function fbInit(){
+ const cfg=window.FIREBASE_CONFIG;
+ if(!window.firebase||!cfg||!cfg.apiKey||/^ISI/.test(cfg.apiKey))return setSt('💾 Mode lokal: data hanya ada di perangkat ini (Firebase belum dikonfigurasi)');
+ try{firebase.initializeApp(cfg);AU=firebase.auth();const fs=firebase.firestore();
+  AU.onAuthStateChanged(u=>{if(!u){DB=null;live=false;showLogin();return}hideLogin();startSync(u,fs)})}
+ catch(x){setSt('⚠️ Konfigurasi Firebase tidak valid. Memakai data lokal.')}})();
 function msg(m){const t=$('#t');t.textContent=m;t.style.display='block';clearTimeout(msg.h);msg.h=setTimeout(()=>t.style.display='none',2500)}
 function stats(a,b){const r=S.sales.filter(x=>x.d>=a&&x.d<=b);return{r,o:sum(r,x=>x.q*x.p),l:sum(r,x=>x.q*(x.p-x.c))}}
 function go(t){tab=t;render()}
@@ -166,6 +193,7 @@ function vStrat(){
  return `<div class="c"><h2>Analisis otomatis dari datamu</h2><ul>${L.map(x=>'<li>'+x+'</li>').join('')}</ul>
  <label>Biaya tetap per bulan (sewa, listrik, internet, dll.)</label><input type=number value="${S.fixed}" onchange="S.fixed=+this.value||0;save();render()"></div>
  <div class="c"><h2>Rutinitas harian</h2>${C.map((c,i)=>`<label style="display:block;color:var(--tx);font-size:14px;margin-bottom:6px"><input type=checkbox style="width:auto" ${ck.includes(i)?'checked':''} onchange="tg(${i},this.checked)"> ${c}</label>`).join('')}</div>
+ <div class="c"><h2>Cadangan data</h2><small>Data juga tersimpan di browser perangkat ini. Unduh backup secara rutin sebagai cadangan tambahan.</small><br><br><button onclick="backup()">Unduh backup</button> <label style="display:inline-block;margin-left:6px">Pulihkan: <input type=file accept=".json,application/json" onchange="restore(this)" style="width:auto"></label></div>
  <div class="c"><h2>Strategi tumbuh dengan modal terbatas</h2><ul>
  <li><b>Fokus ke jasa:</b> fotokopi, print, scan, jilid, laminating marginnya biasanya 60% ke atas dan modalnya kecil. ATK dan kuota hanya pelengkap pelanggan.</li>
  <li><b>Bundling:</b> paket tugas (print + jilid), paket berkas (fotokopi + map + pulpen), diskon untuk jumlah banyak. Ini menaikkan nilai tiap transaksi.</li>
@@ -175,6 +203,8 @@ function vStrat(){
  <li><b>Pemasaran gratis:</b> daftarkan lokasi di Google Maps, pakai WhatsApp Business (katalog + status), jalin kerja sama dengan sekolah, kampus, kantor desa, dan komunitas sekitar.</li>
  <li><b>Pelanggan tetap:</b> kartu stempel (misalnya gratis 10 lembar setelah 10 kunjungan) dan layanan antar-jemput berkas untuk langganan.</li>
  <li><b>Disiplin uang:</b> pisahkan uang usaha dan pribadi, beri diri sendiri gaji tetap, sisihkan 10% laba untuk modal ekspansi (mesin atau stok baru).</li></ul></div>`}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='backup-usaha-'+td()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);msg('Backup diunduh')}
+function restore(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.items)||!Array.isArray(d.sales))throw 0;if(!confirm('Data di perangkat ini akan diganti dengan isi file backup. Lanjutkan?'))return;S=d;save();render();msg('Data dipulihkan')}catch(x){msg('File backup tidak valid')}};r.readAsText(f)}
 function tg(i,on){const a=S.chk[td()]||(S.chk[td()]=[]);const k=a.indexOf(i);if(on&&k<0)a.push(i);if(!on&&k>=0)a.splice(k,1);save()}
 const PR={dev:null,ch:null},BTS=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ae30-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb'];
 async function findCh(d){const g=d.gatt.connected?d.gatt:await d.gatt.connect();for(const u of BTS){try{const cs=await(await g.getPrimaryService(u)).getCharacteristics();const c=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);if(c)return c}catch(x){}}return null}
@@ -203,4 +233,5 @@ async function doPrint(rows,title){
   for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);await(ch.properties.write?ch.writeValue(c):ch.writeValueWithoutResponse(c));await new Promise(r=>setTimeout(r,25))}
   msg('Struk dikirim ke printer')}catch(x){msg('Gagal mencetak. Coba hubungkan ulang printer.')}}
 render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
